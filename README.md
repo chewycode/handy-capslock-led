@@ -9,6 +9,11 @@ Use your keyboard's Caps Lock LED as a recording light for
 It is a small Bash script that runs as a systemd user service. It pairs well with
 using Caps Lock as your Handy shortcut.
 
+> **Does this disable Caps Lock?** No. It only controls the light, and the installer
+> does not change your keyboard settings. If you use Caps Lock as your Handy shortcut,
+> you will probably want to disable its normal function yourself:
+> see [Stop Caps Lock from toggling](#stop-caps-lock-from-toggling-kde-plasma).
+
 ## Requirements
 
 - Linux with systemd and udev, Bash, and GNU coreutils
