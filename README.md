@@ -30,7 +30,18 @@ lights up. It is a small Bash script that runs as a systemd user service.
 - Handy with its log level set to **debug** or more verbose
 - `sudo` access, for the udev rule
 
-Tested with Handy 0.10.3 on Arch Linux with KDE Plasma 6.8 and a Logitech MX Keys keyboard.
+### Tested versions
+
+| | Version |
+|---|---|
+| KDE Plasma | **6.8.4** (Wayland) |
+| Handy | 0.10.3 |
+| Distribution | Arch Linux |
+| Keyboards | Logitech MX Keys, built-in laptop keyboard |
+
+The light itself does not depend on KDE. Only the option to disable Caps Lock does: it
+needs **Plasma 6 on Wayland**. Other Plasma 6 versions should work but are untested, and
+Plasma 5 is not supported.
 
 ## Install
 
@@ -56,7 +67,7 @@ group you belong to, run `./install.sh --group GROUP`.
 If Caps Lock is your Handy shortcut, turn off its normal function. Otherwise each
 press also toggles capitals, and the desktop changes the LED too.
 
-**KDE Plasma 6:** answer yes when the installer asks, or choose up front:
+**KDE Plasma 6 on Wayland (tested on 6.8.4):** answer yes when the installer asks, or choose up front:
 
 ```bash
 ./install.sh --disable-capslock    # or --keep-capslock
