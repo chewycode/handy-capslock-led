@@ -56,7 +56,8 @@ offer_logout() {
   echo "=================================================================="
   printf '%s\n' "$off"
   [[ -t 0 && -t 1 ]] || return 0
-  echo "Logging out closes your open apps, so save your work first."
+  echo "Save your work first: logging out closes your open apps, and KDE's logout"
+  echo "screen logs you out by itself after about 30 seconds unless you cancel."
   read -rp "Open KDE's logout screen now? [y/N] " answer || return 0
   if [[ "$answer" == [Yy]* ]]; then
     busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptLogout 2>/dev/null ||
