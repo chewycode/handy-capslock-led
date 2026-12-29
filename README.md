@@ -1,13 +1,23 @@
 # handy-capslock-led
 
-Use your keyboard's Caps Lock LED as a recording light for
-[Handy](https://github.com/cjpais/Handy), the offline speech-to-text app.
+**Does your keyboard have a light on the Caps Lock key? Turn it into a recording
+indicator** for [Handy](https://github.com/cjpais/Handy), the offline speech-to-text app.
 
-- **On** while Handy is recording or transcribing
-- **Off** when it is idle
+| Caps Lock light | Handy is |
+|---|---|
+| 💡 **On** | Recording or transcribing |
+| ⚫ **Off** | Idle |
 
-It is a small Bash script that runs as a systemd user service. It pairs well with
-using Caps Lock as your Handy shortcut.
+You can tell at a glance whether your microphone is live, without looking for a tray
+icon or overlay. That helps most when you tap the shortcut to start recording and tap
+again to stop, because it is easy to forget that a recording is still running.
+
+It works best with Caps Lock as your Handy shortcut: the key you press is the key that
+lights up. It is a small Bash script that runs as a systemd user service.
+
+> **You need a keyboard with a Caps Lock light** that Linux can control. To check, run
+> `ls -d /sys/class/leds/*::capslock`. Some keyboards are listed without having a real
+> light, so also press Caps Lock and see if it lights up.
 
 > **Does this disable Caps Lock?** Only if you say yes. On KDE Plasma 6 the installer
 > asks whether to turn off the key's normal function, which you want if Caps Lock is
@@ -16,12 +26,11 @@ using Caps Lock as your Handy shortcut.
 ## Requirements
 
 - Linux with systemd and udev, Bash, and GNU coreutils
-- A keyboard with a Caps Lock LED that the kernel exposes
-  (`ls -d /sys/class/leds/*::capslock` lists it)
+- A keyboard with a Caps Lock light (see above)
 - Handy with its log level set to **debug** or more verbose
 - `sudo` access, for the udev rule
 
-Tested with Handy 0.10.3 on Arch Linux with KDE Plasma 6.8.
+Tested with Handy 0.10.3 on Arch Linux with KDE Plasma 6.8 and a Logitech MX Keys keyboard.
 
 ## Install
 
