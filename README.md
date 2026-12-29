@@ -78,6 +78,9 @@ Handy logs a line each time its tray icon changes. The script follows
 | `recording.png`, `transcribing.png` | On |
 | Any other icon | Off |
 
+It also sends the "on" state again when the shortcut key is released, because some
+keyboards switch their own Caps Lock light off at that point.
+
 The log format is not a stable interface, so a Handy update could break this.
 
 If your log is somewhere else, run `systemctl --user edit handy-capslock-led` and add:
