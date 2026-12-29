@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Handy Caps Lock Light
+Comment=Turn the Caps Lock recording light on or off
+Exec="@BIN@"
+Icon=@ICON@
+Categories=Utility;
+Terminal=false

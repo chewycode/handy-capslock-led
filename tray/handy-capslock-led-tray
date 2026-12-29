@@ -1,0 +1,214 @@
+#!/usr/bin/python3
+"""System tray icon for handy-capslock-led.
+
+Left-click turns the light on or off. The menu can also disable the normal Caps
+Lock function in KDE. The icon's lamp follows the Caps Lock light.
+"""
+
+import os
+import shutil
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+try:
+    from PySide6.QtCore import QLockFile, QTimer, QUrl
+    from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap
+    from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
+except ImportError:
+    from PyQt6.QtCore import QLockFile, QTimer, QUrl  # type: ignore
+    from PyQt6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap  # type: ignore
+    from PyQt6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon  # type: ignore
+
+NAME = "Handy Caps Lock Light"
+SERVICE = "handy-capslock-led.service"
+PROJECT_URL = "https://github.com/chewycode/handy-capslock-led"
+DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+DATA_DIR = DATA_HOME / "handy-capslock-led"
+KDE_SCRIPT = DATA_DIR / "kde-capslock.sh"
+# Colours in the SVG, and what they become while the light is on.
+LIT_COLOURS = {"#7c8592": "#ffffff", "#3f4650": "#12a150"}
+
+
+def run(*command: str) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=20
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return subprocess.CompletedProcess(command, 1, "", str(error))
+
+
+def service_running() -> bool:
+    return run("systemctl", "--user", "is-active", "--quiet", SERVICE).returncode == 0
+
+
+def led_lit() -> bool:
+    for led in Path("/sys/class/leds").glob("*::capslock/brightness"):
+        try:
+            if led.read_text().strip() != "0":
+                return True
+        except OSError:  # the keyboard was just unplugged
+            continue
+    return False
+
+
+def capslock_status() -> tuple[bool, bool | None]:
+    """Whether Caps Lock is disabled in the settings, and right now (None: unknown)."""
+    words = run(str(KDE_SCRIPT), "status").stdout.split()
+    status = dict(word.split("=", 1) for word in words if "=" in word)
+    live = {"yes": True, "no": False}.get(status.get("live", ""))
+    return status.get("configured") == "yes", live
+
+
+def make_icon(svg: str, opacity: float = 1.0) -> QIcon:
+    icon = QIcon()
+    for size in (22, 32, 48, 64, 128):
+        sized = svg.replace("<svg ", f'<svg width="{size}" height="{size}" ', 1)
+        source = QPixmap()
+        source.loadFromData(sized.encode())
+        faded = QPixmap(source.size())
+        faded.fill(QColor("transparent"))
+        painter = QPainter(faded)
+        painter.setOpacity(opacity)
+        painter.drawPixmap(0, 0, source)
+        painter.end()
+        icon.addPixmap(faded)
+    return icon
+
+
+class Tray:
+    def __init__(self) -> None:
+        svg = (DATA_DIR / "handy-capslock-led.svg").read_text()
+        lit_svg = svg
+        for colour, lit_colour in LIT_COLOURS.items():
+            lit_svg = lit_svg.replace(colour, lit_colour)
+        self.icons = {
+            "off": make_icon(svg, opacity=0.4),
+            "idle": make_icon(svg),
+            "lit": make_icon(lit_svg),
+        }
+        self.state = ""
+        self.running = False
+        self.has_kde = KDE_SCRIPT.exists() and shutil.which("kwriteconfig6") is not None
+
+        self.menu = QMenu()
+        self.light_action = QAction("Light up while Handy is recording", self.menu)
+        self.light_action.setCheckable(True)
+        self.light_action.triggered.connect(self.set_light)
+        self.menu.addAction(self.light_action)
+
+        self.caps_action = QAction("Disable normal Caps Lock (no capitals)", self.menu)
+        self.caps_action.setCheckable(True)
+        self.caps_action.triggered.connect(self.set_capslock_disabled)
+        if self.has_kde:
+            self.menu.addAction(self.caps_action)
+
+        self.menu.addSeparator()
+        help_action = QAction("Help", self.menu)
+        help_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(PROJECT_URL)))
+        self.menu.addAction(help_action)
+        quit_action = QAction("Close this icon", self.menu)
+        quit_action.triggered.connect(QApplication.quit)
+        self.menu.addAction(quit_action)
+        self.menu.aboutToShow.connect(self.refresh)
+
+        self.tray = QSystemTrayIcon()
+        self.tray.setContextMenu(self.menu)
+        self.tray.activated.connect(self.clicked)
+        self.refresh()
+        self.tray.show()
+
+        self.lamp_timer = QTimer()
+        self.lamp_timer.timeout.connect(self.update_icon)
+        self.lamp_timer.start(300)
+        # Notice changes made from a terminal.
+        self.service_timer = QTimer()
+        self.service_timer.timeout.connect(self.refresh_light)
+        self.service_timer.start(10_000)
+
+    def update_icon(self) -> None:
+        state = "off" if not self.running else "lit" if led_lit() else "idle"
+        if state == self.state:
+            return
+        self.state = state
+        self.tray.setIcon(self.icons[state])
+        text = {"off": "Light is turned off", "idle": "Ready", "lit": "Handy is recording"}
+        self.tray.setToolTip(f"{NAME}\n{text[state]}")
+
+    def refresh_light(self) -> None:
+        self.running = service_running()
+        self.light_action.setChecked(self.running)
+        self.update_icon()
+
+    def refresh(self) -> None:
+        self.refresh_light()
+        if self.has_kde:
+            self.caps_action.setChecked(capslock_status()[0])
+
+    def clicked(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.set_light(not service_running())
+
+    def set_light(self, on: bool) -> None:
+        result = run("systemctl", "--user", "enable" if on else "disable", "--now", SERVICE)
+        self.refresh_light()
+        if self.running != on:
+            self.show_error("Could not change the light.", result)
+
+    def set_capslock_disabled(self, disabled: bool) -> None:
+        result = run(str(KDE_SCRIPT), "disable" if disabled else "restore")
+        configured, live = capslock_status()
+        self.caps_action.setChecked(configured)
+        if configured != disabled:
+            self.show_error("Could not change Caps Lock.", result)
+        elif live != configured:
+            self.offer_logout(disabled)
+
+    def offer_logout(self, disabled: bool) -> None:
+        box = QMessageBox()
+        box.setWindowTitle(NAME)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setText("Log out and back in to finish.")
+        effect = "still turns on capitals" if disabled else "stays disabled"
+        box.setInformativeText(
+            f"Until then, Caps Lock {effect}.\n\n"
+            "Save your work first: logging out closes your open apps, and KDE's logout "
+            "screen logs you out by itself after about 30 seconds unless you cancel."
+        )
+        logout = box.addButton("Log Out…", QMessageBox.ButtonRole.AcceptRole)
+        later = box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(later)
+        box.exec()
+        if box.clickedButton() == logout:
+            path, interface = "/LogoutPrompt", "org.kde.LogoutPrompt"
+            result = run("busctl", "--user", "call", interface, path, interface, "promptLogout")
+            if result.returncode:
+                self.show_error("Please log out from the KDE menu instead.", result)
+
+    @staticmethod
+    def show_error(text: str, result: subprocess.CompletedProcess[str]) -> None:
+        details = (result.stderr or result.stdout).strip()
+        QMessageBox.warning(None, NAME, f"{text}\n\n{details}".strip())
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName(NAME)
+    app.setDesktopFileName("handy-capslock-led-tray")
+    app.setQuitOnLastWindowClosed(False)
+    signal.signal(signal.SIGTERM, lambda *_: app.quit())
+    signal.signal(signal.SIGINT, lambda *_: app.quit())
+
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or DATA_DIR)
+    lock = QLockFile(str(runtime / "handy-capslock-led-tray.lock"))
+    if not lock.tryLock(100):
+        return 0  # already running
+
+    tray = Tray()  # noqa: F841 - keeps the icon alive
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

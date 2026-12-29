@@ -8,9 +8,21 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 ((EUID != 0)) || { echo "error: run this as your normal user, not root" >&2; exit 1; }
 
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+echo "Removing the tray icon"
+systemctl --user stop 'app-handy\x2dcapslock\x2dled\x2dtray@autostart.service' 2>/dev/null || true
+rm -f -- "$HOME/.local/bin/handy-capslock-led-tray" \
+  "$data_home/applications/handy-capslock-led-tray.desktop" \
+  "$config_home/autostart/handy-capslock-led-tray.desktop" \
+  "$data_home/handy-capslock-led/kde-capslock.sh" \
+  "$data_home/handy-capslock-led/handy-capslock-led.svg"
+rmdir -- "$data_home/handy-capslock-led" 2>/dev/null || true
+
 echo "Removing the user service and the script"
 systemctl --user disable --now handy-capslock-led.service 2>/dev/null || true
-rm -f -- "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/handy-capslock-led.service" \
+rm -f -- "$config_home/systemd/user/handy-capslock-led.service" \
   "$HOME/.local/bin/handy-capslock-led"
 systemctl --user daemon-reload
 

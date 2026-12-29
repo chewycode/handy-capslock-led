@@ -51,7 +51,7 @@ cd handy-capslock-led
 ./install.sh
 ```
 
-Run it as your normal user. It installs three files:
+Run it as your normal user. It installs these files, plus the optional [tray icon](#tray-icon):
 
 | File | Purpose |
 |---|---|
@@ -61,6 +61,28 @@ Run it as your normal user. It installs three files:
 
 The udev rule uses the `wheel` or `sudo` group, whichever you are in. To use another
 group you belong to, run `./install.sh --group GROUP`.
+
+## Tray icon
+
+The installer also adds a small Caps Lock key to your system tray. If you don't see it,
+look behind the tray's arrow for hidden icons.
+
+| Icon | Meaning |
+|---|---|
+| Green key | The light is on: Handy is recording or transcribing |
+| Dark key | Ready |
+| Faded key | The light is turned off |
+
+- **Left-click** turns the light on or off. The choice is kept after a reboot.
+- **Right-click** opens a menu, where you can also disable the normal Caps Lock
+  function (KDE only).
+
+If you close the icon, open **Handy Caps Lock Light** from your app menu to get it back.
+Closing it does not stop the light.
+
+The icon needs Qt for Python: `pyside6` on Arch, `python3-pyside6` on Fedora, or
+`python3-pyqt6` on Debian and Ubuntu. Without it, the installer skips the icon and
+everything else still works. To leave the icon out, run `./install.sh --no-tray`.
 
 ## Disabling the normal Caps Lock function
 
@@ -138,7 +160,7 @@ or run `systemctl --user restart handy-capslock-led`.
 ./uninstall.sh
 ```
 
-This removes the three files and restores the LED permissions. If the installer disabled
+This removes everything it installed and restores the LED permissions. If the installer disabled
 Caps Lock in KDE, it also restores your previous keyboard settings, unless you have
 changed the key options since.
 

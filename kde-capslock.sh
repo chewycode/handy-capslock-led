@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./kde-capslock.sh disable|restore
+# Usage: ./kde-capslock.sh disable|restore|status
 # Turn off the normal Caps Lock function in KDE Plasma 6, or put the previous
 # keyboard settings back. install.sh and uninstall.sh call this for you.
 #
@@ -67,6 +67,14 @@ offer_logout() {
   fi
 }
 
+configured() { [[ "$(get Use)" == true && ",$(get Options)," == *,"$OPTION",* ]]; }
+
+# For the tray icon.
+status() {
+  if configured; then echo "configured=yes"; else echo "configured=no"; fi
+  echo "live=$(live_disabled)"
+}
+
 add_xkb_option() {
   if [[ -e "$rules_file" ]] && ! grep -Fq -- "$OPTION" "$rules_file"; then
     echo "error: you already have custom XKB rules in $rules_file" >&2
@@ -107,7 +115,7 @@ disable() {
   local options kept="" option key
   local -a list
   options="$(get Options)"
-  if [[ "$(get Use)" == true && ",$options," == *,"$OPTION",* ]]; then
+  if configured; then
     add_xkb_option
     echo "Caps Lock is already disabled in your KDE settings."
     case "$(live_disabled)" in
@@ -172,6 +180,6 @@ for cmd in kreadconfig6 kwriteconfig6; do
   command -v "$cmd" >/dev/null || { echo "error: $cmd not found; this needs KDE Plasma 6" >&2; exit 1; }
 done
 case "${1:-}" in
-  disable | restore) "$1" ;;
-  *) echo "Usage: ./kde-capslock.sh disable|restore" >&2; exit 2 ;;
+  disable | restore | status) "$1" ;;
+  *) echo "Usage: ./kde-capslock.sh disable|restore|status" >&2; exit 2 ;;
 esac
