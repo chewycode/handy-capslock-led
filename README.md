@@ -21,7 +21,7 @@ lights up. It is a small Bash script that runs as a systemd user service.
 
 > **Does this disable Caps Lock?** Only if you say yes. On KDE Plasma 6 the installer
 > asks whether to turn off the key's normal function, which you want if Caps Lock is
-> your Handy shortcut. Uninstalling puts it back.
+> your Handy shortcut. It takes effect at your next login, and uninstalling puts it back.
 
 ## Requirements
 
@@ -69,12 +69,18 @@ You can also change it at any time without reinstalling:
 ./kde-capslock.sh restore
 ```
 
-This sets the XKB option `caps:none` in `~/.config/kxkbrc` and applies it right away.
-Your layout and other key options are kept, except that `caps:none` replaces any other
-`caps:` option. Your previous settings are saved for `restore`.
+**Log out and back in afterwards.** KDE only loads the change at login. From then on,
+Caps Lock never turns on capitals, and Shift works as usual.
 
-**Other desktops:** set the XKB option `caps:none` in your keyboard settings. The
-installer does not do this for you.
+Your layout and other key options are kept, except that this replaces any `caps:`
+option. Your previous settings are saved for `restore`.
+
+**Don't use the common `caps:none` option for this.** It also removes the key's name,
+so Handy can no longer find its Caps Lock shortcut. This project adds its own XKB
+option instead, `handy:caps_nolock`, in `~/.config/xkb`. It keeps the name and removes
+only the function.
+
+**Other desktops:** the installer does not set this up for you.
 
 ## How it works
 

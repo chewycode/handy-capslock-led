@@ -2,11 +2,20 @@
 # Usage: ./kde-capslock.sh disable|restore
 # Turn off the normal Caps Lock function in KDE Plasma 6, or put the previous
 # keyboard settings back. install.sh and uninstall.sh call this for you.
+#
+# The usual option for this, caps:none, also renames the key, and Handy then no
+# longer sees it. This adds a small XKB option instead that keeps the key's name
+# and only removes what it does.
 set -euo pipefail
 
+OPTION="handy:caps_nolock"
 KEYS=(Use ResetOldOptions LayoutList VariantList Model Options)
 UNSET="__unset__"
 state_file="${XDG_STATE_HOME:-$HOME/.local/state}/handy-capslock-led/kxkbrc.saved"
+xkb_dir="${XDG_CONFIG_HOME:-$HOME/.config}/xkb"
+symbols_file="$xkb_dir/symbols/handy_capslock"
+rules_file="$xkb_dir/rules/evdev"
+RELOGIN="Log out and back in to apply this."
 
 get() { kreadconfig6 --file kxkbrc --group Layout --key "$1" --default "$UNSET"; }
 put() {
@@ -17,10 +26,45 @@ put() {
   fi
 }
 
-# Plasma re-reads kxkbrc on this signal, so no logout is needed.
-reload() {
-  busctl --user emit /Layouts org.kde.keyboard reloadConfig 2>/dev/null ||
-    echo "Could not reach the desktop session; log out and back in to apply this."
+rules() {
+  cat <<END
+// Added by handy-capslock-led
+! option = symbols
+  $OPTION = +handy_capslock(nolock)
+
+! include %S/evdev
+END
+}
+
+add_xkb_option() {
+  if [[ -e "$rules_file" ]] && ! grep -Fq -- "$OPTION" "$rules_file"; then
+    echo "error: you already have custom XKB rules in $rules_file" >&2
+    echo "Add this to them, then run this again:" >&2
+    printf '! option = symbols\n  %s = +handy_capslock(nolock)\n' "$OPTION" >&2
+    exit 1
+  fi
+  mkdir -p -- "$xkb_dir/symbols" "$xkb_dir/rules"
+  cat > "$symbols_file" <<'END'
+// Added by handy-capslock-led: Caps Lock keeps its name but does nothing.
+partial modifier_keys
+xkb_symbols "nolock" {
+    replace key <CAPS> {
+        type[Group1] = "ONE_LEVEL",
+        symbols[Group1] = [ Caps_Lock ],
+        actions[Group1] = [ SetMods(modifiers=none) ]
+    };
+};
+END
+  [[ -e "$rules_file" ]] || rules > "$rules_file"
+}
+
+remove_xkb_option() {
+  rm -f -- "$symbols_file"
+  # Only delete the rules if they are exactly the ones written above.
+  if [[ -f "$rules_file" ]] && cmp -s -- "$rules_file" <(rules); then
+    rm -f -- "$rules_file"
+  fi
+  rmdir -- "$xkb_dir/symbols" "$xkb_dir/rules" "$xkb_dir" 2>/dev/null || true
 }
 
 # A field from the system-wide keyboard settings, e.g. "X11 Layout".
@@ -32,11 +76,13 @@ disable() {
   local options kept="" option key
   local -a list
   options="$(get Options)"
-  if [[ "$(get Use)" == true && ",$options," == *,caps:none,* ]]; then
-    echo "Caps Lock is already disabled in KDE; nothing to change."
+  if [[ "$(get Use)" == true && ",$options," == *,"$OPTION",* ]]; then
+    add_xkb_option
+    echo "Caps Lock is already disabled in your KDE settings. If it still toggles, log out and back in."
     return
   fi
 
+  add_xkb_option
   mkdir -p -- "$(dirname -- "$state_file")"
   for key in "${KEYS[@]}"; do printf '%s=%s\n' "$key" "$(get "$key")"; done > "$state_file"
 
@@ -55,12 +101,11 @@ disable() {
   for option in "${list[@]}"; do
     [[ -z "$option" || "$option" == caps:* ]] || kept+="$option,"
   done
-  put Options "${kept}caps:none"
+  put Options "$kept$OPTION"
   put ResetOldOptions true
   put Use true
-  printf 'Written=%s\n' "${kept}caps:none" >> "$state_file"
-  reload
-  echo "Disabled the normal Caps Lock function in KDE."
+  printf 'Written=%s\n' "$kept$OPTION" >> "$state_file"
+  echo "Disabled the normal Caps Lock function in KDE. $RELOGIN"
 }
 
 restore() {
@@ -79,8 +124,8 @@ restore() {
     [[ "$key" == Written ]] || put "$key" "$value"
   done < "$state_file"
   rm -f -- "$state_file"
-  reload
-  echo "Restored your previous KDE keyboard settings."
+  remove_xkb_option
+  echo "Restored your previous KDE keyboard settings. $RELOGIN"
 }
 
 for cmd in kreadconfig6 kwriteconfig6; do

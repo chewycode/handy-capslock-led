@@ -36,7 +36,7 @@ in_group "$group" || die "you are not in group '$group' (log in again if you wer
 
 have_kde() { command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null; }
 if [[ "$capslock" == disable ]]; then
-  have_kde || die "--disable-capslock needs KDE Plasma 6; on other desktops set the XKB option caps:none"
+  have_kde || die "--disable-capslock needs KDE Plasma 6"
 elif [[ "$capslock" == ask ]]; then
   capslock=keep
   if have_kde && [[ -t 0 ]]; then
