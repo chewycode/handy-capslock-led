@@ -80,7 +80,8 @@ You can also change it at any time without reinstalling:
 ./kde-capslock.sh restore
 ```
 
-**Log out and back in afterwards.** KDE only loads the change at login. From then on,
+**Log out and back in afterwards.** KDE only loads the change at login, so the installer
+offers to open the logout screen for you. From then on,
 Caps Lock never turns on capitals, and Shift works as usual.
 
 Your layout and other key options are kept, except that this replaces any `caps:`

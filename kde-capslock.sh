@@ -15,7 +15,6 @@ state_file="${XDG_STATE_HOME:-$HOME/.local/state}/handy-capslock-led/kxkbrc.save
 xkb_dir="${XDG_CONFIG_HOME:-$HOME/.config}/xkb"
 symbols_file="$xkb_dir/symbols/handy_capslock"
 rules_file="$xkb_dir/rules/evdev"
-RELOGIN="Log out and back in to apply this."
 
 get() { kreadconfig6 --file kxkbrc --group Layout --key "$1" --default "$UNSET"; }
 put() {
@@ -34,6 +33,37 @@ rules() {
 
 ! include %S/evdev
 END
+}
+
+# Prints yes or no, or nothing if it cannot tell.
+live_disabled() {
+  local keymap
+  command -v xkbcli >/dev/null || return 0
+  keymap="$(xkbcli dump-keymap-wayland 2>/dev/null)" || return 0
+  [[ "$keymap" == *"key <CAPS>"* ]] || return 0
+  keymap="${keymap#*key <CAPS>}"
+  if [[ "${keymap%%\};*}" == *"SetMods(modifiers=none)"* ]]; then echo yes; else echo no; fi
+}
+
+# KDE only reads this at login, so say so loudly and offer to log out.
+offer_logout() {
+  local on="" off="" answer
+  if [[ -t 1 ]]; then on=$'\e[1;33m' off=$'\e[0m'; fi
+  printf '\n%s' "$on"
+  echo "=================================================================="
+  echo " NOT FINISHED YET: log out of KDE and back in (or reboot)."
+  echo " $1"
+  echo "=================================================================="
+  printf '%s\n' "$off"
+  [[ -t 0 && -t 1 ]] || return 0
+  echo "Logging out closes your open apps, so save your work first."
+  read -rp "Open KDE's logout screen now? [y/N] " answer || return 0
+  if [[ "$answer" == [Yy]* ]]; then
+    busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptLogout 2>/dev/null ||
+      echo "Could not open it. Please log out from the KDE menu."
+  else
+    echo "OK. Remember to log out and back in later."
+  fi
 }
 
 add_xkb_option() {
@@ -78,7 +108,12 @@ disable() {
   options="$(get Options)"
   if [[ "$(get Use)" == true && ",$options," == *,"$OPTION",* ]]; then
     add_xkb_option
-    echo "Caps Lock is already disabled in your KDE settings. If it still toggles, log out and back in."
+    echo "Caps Lock is already disabled in your KDE settings."
+    case "$(live_disabled)" in
+      yes) ;;
+      no) offer_logout "Until then, Caps Lock still turns on capitals." ;;
+      *) echo "If it still turns on capitals, log out and back in." ;;
+    esac
     return
   fi
 
@@ -105,7 +140,8 @@ disable() {
   put ResetOldOptions true
   put Use true
   printf 'Written=%s\n' "$kept$OPTION" >> "$state_file"
-  echo "Disabled the normal Caps Lock function in KDE. $RELOGIN"
+  echo "Disabled the normal Caps Lock function in KDE."
+  offer_logout "Until then, Caps Lock still turns on capitals."
 }
 
 restore() {
@@ -125,7 +161,10 @@ restore() {
   done < "$state_file"
   rm -f -- "$state_file"
   remove_xkb_option
-  echo "Restored your previous KDE keyboard settings. $RELOGIN"
+  echo "Restored your previous KDE keyboard settings."
+  if [[ "$(live_disabled)" != no ]]; then
+    offer_logout "Until then, Caps Lock stays disabled."
+  fi
 }
 
 for cmd in kreadconfig6 kwriteconfig6; do

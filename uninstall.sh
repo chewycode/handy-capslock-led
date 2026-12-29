@@ -25,8 +25,9 @@ if ((${#leds[@]})); then
   sudo chmod 644 "${leds[@]}"
 fi
 
+echo "Uninstalled."
+
+# Last, because it may end with logging out.
 if command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null; then
   "$here/kde-capslock.sh" restore
 fi
-
-echo "Done."

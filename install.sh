@@ -64,8 +64,15 @@ systemctl --user daemon-reload
 systemctl --user enable handy-capslock-led.service
 systemctl --user restart handy-capslock-led.service
 
+echo "Installed. Start a recording in Handy and the Caps Lock light should come on."
+
+settings="${XDG_DATA_HOME:-$HOME/.local/share}/com.pais.handy/settings_store.json"
+if grep -Eq '"log_level": *"(info|warn|error|off)"' "$settings" 2>/dev/null; then
+  echo "WARNING: Handy's log level is too low, so the light will not work."
+  echo "         Set it to Debug in Handy's settings."
+fi
+
+# Last, because it may end with logging out.
 if [[ "$capslock" == disable ]]; then
   "$here/kde-capslock.sh" disable
 fi
-
-echo "Done. Start a recording in Handy and the Caps Lock LED should light up."
