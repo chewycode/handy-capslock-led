@@ -42,8 +42,12 @@ set_led 0
 # file is missing at startup. -F keeps following across log rotation.
 mkdir -p -- "$(dirname -- "$LOG_FILE")"
 touch -- "$LOG_FILE"
-exec 3< <(exec tail -n 0 -F -- "$LOG_FILE" 2>/dev/null)
+exec 4< <(exec tail -n 0 -F -- "$LOG_FILE" 2>/dev/null)
 tail_pid=$!
+# Handy can log ~100 audio lines a second; grep drops them far cheaper than Bash.
+# It exits by itself once tail is gone.
+exec 3< <(exec grep --line-buffered -F 'icon=resources/' <&4)
+exec 4<&-
 
 while IFS= read -r line <&3; do
   case "$line" in
