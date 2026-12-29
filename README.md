@@ -9,10 +9,9 @@ Use your keyboard's Caps Lock LED as a recording light for
 It is a small Bash script that runs as a systemd user service. It pairs well with
 using Caps Lock as your Handy shortcut.
 
-> **Does this disable Caps Lock?** No. It only controls the light, and the installer
-> does not change your keyboard settings. If you use Caps Lock as your Handy shortcut,
-> you will probably want to disable its normal function yourself:
-> see [Stop Caps Lock from toggling](#stop-caps-lock-from-toggling-kde-plasma).
+> **Does this disable Caps Lock?** Only if you say yes. On KDE Plasma 6 the installer
+> asks whether to turn off the key's normal function, which you want if Caps Lock is
+> your Handy shortcut. Uninstalling puts it back.
 
 ## Requirements
 
@@ -43,32 +42,30 @@ Run it as your normal user. It installs three files:
 The udev rule uses the `wheel` or `sudo` group, whichever you are in. To use another
 group you belong to, run `./install.sh --group GROUP`.
 
-## Stop Caps Lock from toggling (KDE Plasma)
+## Disabling the normal Caps Lock function
 
-If Caps Lock is your Handy shortcut, turn off its normal behavior. Otherwise each
+If Caps Lock is your Handy shortcut, turn off its normal function. Otherwise each
 press also toggles capitals, and the desktop changes the LED too.
 
-In `~/.config/kxkbrc`, set:
-
-```ini
-[Layout]
-Options=caps:none
-ResetOldOptions=true
-Use=true
-```
-
-Or from a terminal:
+**KDE Plasma 6:** answer yes when the installer asks, or choose up front:
 
 ```bash
-kwriteconfig6 --file kxkbrc --group Layout --key Options caps:none
-kwriteconfig6 --file kxkbrc --group Layout --key ResetOldOptions true
-kwriteconfig6 --file kxkbrc --group Layout --key Use true
+./install.sh --disable-capslock    # or --keep-capslock
 ```
 
-Then log out and back in. If `Options` already has values, keep them and add
-`caps:none` after a comma; the command above replaces them.
+You can also change it at any time without reinstalling:
 
-On other desktops, look for the same XKB option, `caps:none`.
+```bash
+./kde-capslock.sh disable
+./kde-capslock.sh restore
+```
+
+This sets the XKB option `caps:none` in `~/.config/kxkbrc` and applies it right away.
+Your layout and other key options are kept, except that `caps:none` replaces any other
+`caps:` option. Your previous settings are saved for `restore`.
+
+**Other desktops:** set the XKB option `caps:none` in your keyboard settings. The
+installer does not do this for you.
 
 ## How it works
 
@@ -111,8 +108,9 @@ or run `systemctl --user restart handy-capslock-led`.
 ./uninstall.sh
 ```
 
-This removes the three files and restores the LED permissions. It does not change your
-keyboard settings, so undo `caps:none` yourself.
+This removes the three files and restores the LED permissions. If the installer disabled
+Caps Lock in KDE, it also restores your previous keyboard settings, unless you have
+changed the key options since.
 
 ## License
 

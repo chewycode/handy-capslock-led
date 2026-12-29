@@ -4,6 +4,8 @@
 set -euo pipefail
 shopt -s nullglob
 
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
 ((EUID != 0)) || { echo "error: run this as your normal user, not root" >&2; exit 1; }
 
 echo "Removing the user service and the script"
@@ -23,4 +25,8 @@ if ((${#leds[@]})); then
   sudo chmod 644 "${leds[@]}"
 fi
 
-echo "Done. If you disabled Caps Lock in your keyboard settings, undo that there."
+if command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null; then
+  "$here/kde-capslock.sh" restore
+fi
+
+echo "Done."

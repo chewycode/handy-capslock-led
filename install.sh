@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Usage: ./install.sh [--group GROUP]
+# Usage: ./install.sh [--group GROUP] [--disable-capslock | --keep-capslock]
 # Run as your normal user; sudo is used only for the udev rule.
 set -euo pipefail
 
 die() { echo "error: $*" >&2; exit 1; }
 
+usage="Usage: ./install.sh [--group GROUP] [--disable-capslock | --keep-capslock]"
 group=""
+capslock=ask
 while (($#)); do
   case "$1" in
     --group) [[ -n "${2:-}" ]] || die "--group needs a value"; group="$2"; shift 2 ;;
-    -h | --help) echo "Usage: ./install.sh [--group GROUP]"; exit 0 ;;
+    --disable-capslock) capslock=disable; shift ;;
+    --keep-capslock) capslock=keep; shift ;;
+    -h | --help) echo "$usage"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
@@ -30,6 +34,19 @@ fi
 [[ "$group" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "invalid group name: $group"
 in_group "$group" || die "you are not in group '$group' (log in again if you were just added)"
 
+have_kde() { command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null; }
+if [[ "$capslock" == disable ]]; then
+  have_kde || die "--disable-capslock needs KDE Plasma 6; on other desktops set the XKB option caps:none"
+elif [[ "$capslock" == ask ]]; then
+  capslock=keep
+  if have_kde && [[ -t 0 ]]; then
+    echo "If Caps Lock is your Handy shortcut, its normal function should be turned off,"
+    echo "or each press also toggles capitals. ./uninstall.sh puts it back."
+    read -rp "Disable the normal Caps Lock function in KDE? [y/N] " answer
+    [[ "$answer" != [Yy]* ]] || capslock=disable
+  fi
+fi
+
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 
@@ -46,5 +63,9 @@ install -Dm644 "$here/systemd/handy-capslock-led.service" "$unit_dir/handy-capsl
 systemctl --user daemon-reload
 systemctl --user enable handy-capslock-led.service
 systemctl --user restart handy-capslock-led.service
+
+if [[ "$capslock" == disable ]]; then
+  "$here/kde-capslock.sh" disable
+fi
 
 echo "Done. Start a recording in Handy and the Caps Lock LED should light up."
