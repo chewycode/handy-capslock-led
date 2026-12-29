@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Light the Caps Lock LED while Handy (https://github.com/cjpais/Handy) is
+# recording or transcribing. State comes from the tray-icon changes in Handy's
+# log, which it writes at log level "debug" or more verbose.
+set -euo pipefail
+shopt -s nullglob
+
+LOG_FILE="${HANDY_LOG_FILE:-${XDG_DATA_HOME:-$HOME/.local/share}/com.pais.handy/logs/handy.log}"
+
+# The glob is expanded on every call, so hotplugged keyboards are picked up.
+set_led() {
+  local led
+  for led in /sys/class/leds/*::capslock/brightness; do
+    if [[ -w "$led" ]]; then
+      printf '%s' "$1" 2>/dev/null > "$led" || true
+    fi
+  done
+}
+
+has_writable_led() {
+  local led
+  for led in /sys/class/leds/*::capslock/brightness; do
+    [[ -w "$led" ]] && return 0
+  done
+  return 1
+}
+
+tail_pid=""
+cleanup() {
+  set_led 0
+  if [[ -n "$tail_pid" ]]; then
+    kill "$tail_pid" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+trap 'exit 0' INT TERM
+
+has_writable_led || echo "warning: no writable Caps Lock LED found; is the udev rule installed?" >&2
+set_led 0
+
+# Create the log if Handy has never run: tail falls back to slow polling when the
+# file is missing at startup. -F keeps following across log rotation.
+mkdir -p -- "$(dirname -- "$LOG_FILE")"
+touch -- "$LOG_FILE"
+exec 3< <(exec tail -n 0 -F -- "$LOG_FILE" 2>/dev/null)
+tail_pid=$!
+
+while IFS= read -r line <&3; do
+  case "$line" in
+    *"icon=resources/recording.png"* | *"icon=resources/transcribing.png"*) set_led 1 ;;
+    *"icon=resources/"*) set_led 0 ;; # idle or warning icon
+  esac
+done

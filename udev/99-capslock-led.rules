@@ -1,0 +1,3 @@
+# Let members of a group write the Caps Lock LED. install.sh replaces "wheel"
+# with the group it picks (or the one given with --group).
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*::capslock", RUN+="/bin/chgrp wheel /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"

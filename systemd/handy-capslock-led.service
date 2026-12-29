@@ -1,0 +1,12 @@
+[Unit]
+Description=Light the Caps Lock LED while Handy is recording or transcribing
+Documentation=https://github.com/chewycode/handy-capslock-led
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/handy-capslock-led
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
